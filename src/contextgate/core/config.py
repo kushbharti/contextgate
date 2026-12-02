@@ -1,28 +1,31 @@
+"""Application settings loaded from environment variables and an optional .env file."""
+
 from functools import lru_cache
 from typing import Literal
 
-from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
-    model_config = SettingsConfigDict(env_file=".env", env_prefix="CG_", extra="ignore")
+    """Typed application configuration.
 
-    env: Literal["dev", "test", "prod"] = "dev"
-    log_level: str = "INFO"
+    Every value can be overridden with an environment variable prefixed with
+    ``CONTEXTGATE_``, for example ``CONTEXTGATE_LOG_LEVEL=DEBUG``.
+    """
 
-    # cg_app: API / workers / MCP. Never the table owner (RLS depends on this).
-    database_url: str = Field(min_length=1)
-    # cg_owner: used only by Alembic.
-    migration_database_url: str = Field(min_length=1)
+    model_config = SettingsConfigDict(
+        env_file=".env",
+        env_file_encoding="utf-8",
+        env_prefix="CONTEXTGATE_",
+        extra="ignore",
+    )
 
-    redis_url: str = Field(min_length=1)
-    celery_broker_url: str = Field(min_length=1)
-
-    readiness_timeout_s: float = 2.0
+    app_name: str = "ContextGate"
+    environment: Literal["development", "testing", "production"] = "development"
+    log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"] = "INFO"
 
 
 @lru_cache
 def get_settings() -> Settings:
-    # Fails fast with a clear validation error if a required variable is missing.
-    return Settings()  # type: ignore[call-arg]
+    """Return the cached settings instance."""
+    return Settings()
