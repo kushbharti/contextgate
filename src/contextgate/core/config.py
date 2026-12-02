@@ -3,14 +3,17 @@
 from functools import lru_cache
 from typing import Literal
 
+from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
+from sqlalchemy.engine import URL
 
 
 class Settings(BaseSettings):
     """Typed application configuration.
 
-    Every value can be overridden with an environment variable prefixed with
-    ``CONTEXTGATE_``, for example ``CONTEXTGATE_LOG_LEVEL=DEBUG``.
+    Application values use the ``CONTEXTGATE_`` prefix, for example
+    ``CONTEXTGATE_LOG_LEVEL=DEBUG``. Database values reuse the ``POSTGRES_*``
+    variables that Docker Compose already reads, so credentials are defined once.
     """
 
     model_config = SettingsConfigDict(
@@ -23,6 +26,27 @@ class Settings(BaseSettings):
     app_name: str = "ContextGate"
     environment: Literal["development", "testing", "production"] = "development"
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"] = "INFO"
+
+    postgres_host: str = Field(default="127.0.0.1", validation_alias="POSTGRES_HOST")
+    postgres_port: int = Field(default=5433, validation_alias="POSTGRES_PORT")
+    postgres_user: str = Field(validation_alias="POSTGRES_USER")
+    postgres_password: SecretStr = Field(validation_alias="POSTGRES_PASSWORD")
+    postgres_db: str = Field(validation_alias="POSTGRES_DB")
+
+    db_pool_size: int = Field(default=5, ge=1)
+    db_max_overflow: int = Field(default=10, ge=0)
+
+    @property
+    def database_url(self) -> URL:
+        """SQLAlchemy URL for the PostgreSQL database (psycopg 3 driver)."""
+        return URL.create(
+            drivername="postgresql+psycopg",
+            username=self.postgres_user,
+            password=self.postgres_password.get_secret_value(),
+            host=self.postgres_host,
+            port=self.postgres_port,
+            database=self.postgres_db,
+        )
 
 
 @lru_cache
