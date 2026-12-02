@@ -11,7 +11,7 @@ class Settings(BaseSettings):
     env: Literal["dev", "test", "prod"] = "dev"
     log_level: str = "INFO"
 
-    # cg_app: used by API / workers / MCP. Never the table owner (RLS depends on this).
+    # cg_app: API / workers / MCP. Never the table owner (RLS depends on this).
     database_url: str = Field(min_length=1)
     # cg_owner: used only by Alembic.
     migration_database_url: str = Field(min_length=1)
@@ -24,5 +24,5 @@ class Settings(BaseSettings):
 
 @lru_cache
 def get_settings() -> Settings:
-    # Fails fast with a clear pydantic error if a required variable is missing.
+    # Fails fast with a clear validation error if a required variable is missing.
     return Settings()  # type: ignore[call-arg]
