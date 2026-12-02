@@ -1,6 +1,7 @@
 """Application settings loaded from environment variables and an optional .env file."""
 
 from functools import lru_cache
+from pathlib import Path
 from typing import Literal
 
 from pydantic import Field, SecretStr
@@ -35,6 +36,13 @@ class Settings(BaseSettings):
 
     db_pool_size: int = Field(default=5, ge=1)
     db_max_overflow: int = Field(default=10, ge=0)
+
+    jwt_private_key_path: Path = Path("keys/jwt_private.pem")
+    jwt_public_key_path: Path = Path("keys/jwt_public.pem")
+    jwt_issuer: str = "contextgate"
+    jwt_audience: str = "contextgate-api"
+    access_token_ttl_minutes: int = Field(default=15, ge=1)
+    refresh_token_ttl_days: int = Field(default=7, ge=1)
 
     @property
     def database_url(self) -> URL:
