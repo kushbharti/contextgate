@@ -8,10 +8,9 @@ from logging.config import fileConfig
 from alembic import context
 from sqlalchemy import create_engine, pool
 
+import contextgate.db.models  # noqa: F401  (registers models on Base.metadata)
 from contextgate.core.config import get_settings
 from contextgate.db.base import Base
-
-# Import model modules here as they are created so autogenerate can see them.
 
 config = context.config
 
