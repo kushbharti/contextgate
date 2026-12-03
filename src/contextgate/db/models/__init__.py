@@ -2,5 +2,6 @@
 
 from contextgate.db.models.auth import RefreshToken
 from contextgate.db.models.identity import Role, Tenant, User, UserRole
+from contextgate.db.models.rbac import RoleScope
 
-__all__ = ["RefreshToken", "Role", "Tenant", "User", "UserRole"]
+__all__ = ["RefreshToken", "Role", "RoleScope", "Tenant", "User", "UserRole"]

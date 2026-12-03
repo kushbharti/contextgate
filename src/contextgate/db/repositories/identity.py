@@ -36,3 +36,15 @@ def get_active_user(session: Session, *, user_id: uuid.UUID, tenant_id: uuid.UUI
         )
     )
     return session.scalars(statement).one_or_none()
+
+
+def list_users(session: Session, *, tenant_id: uuid.UUID, limit: int, offset: int) -> list[User]:
+    """List the users of one tenant, ordered by email."""
+    statement = (
+        select(User)
+        .where(User.tenant_id == tenant_id)
+        .order_by(User.email)
+        .limit(limit)
+        .offset(offset)
+    )
+    return list(session.scalars(statement))

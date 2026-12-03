@@ -33,3 +33,5 @@ class CurrentUserResponse(BaseModel):
     user_id: uuid.UUID
     tenant_id: uuid.UUID
     email: str
+    roles: list[str]
+    scopes: list[str]

@@ -39,7 +39,11 @@ def logout(body: RefreshRequest, session: SessionDep) -> Response:
 
 @router.get("/me", response_model=CurrentUserResponse)
 def read_current_user(principal: CurrentPrincipal) -> CurrentUserResponse:
-    """Return the identity of the caller, taken from the verified access token."""
+    """Return the caller's identity, roles and scopes, taken from the verified token."""
     return CurrentUserResponse(
-        user_id=principal.user_id, tenant_id=principal.tenant_id, email=principal.email
+        user_id=principal.user_id,
+        tenant_id=principal.tenant_id,
+        email=principal.email,
+        roles=sorted(principal.roles),
+        scopes=sorted(principal.scopes),
     )

@@ -8,7 +8,7 @@ from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from contextgate import __version__
-from contextgate.api.routes import auth, health
+from contextgate.api.routes import auth, health, users
 from contextgate.core.config import get_settings
 from contextgate.core.errors import AppError
 from contextgate.core.logging import configure_logging
@@ -64,6 +64,7 @@ def create_app() -> FastAPI:
     app.add_exception_handler(Exception, handle_unexpected_error)
     app.include_router(health.router)
     app.include_router(auth.router)
+    app.include_router(users.router)
 
     logger.info(
         "application_created",

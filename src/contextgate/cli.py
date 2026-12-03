@@ -1,7 +1,7 @@
-"""Developer commands: generate JWT keys and create tenants and users.
+"""Developer commands: JWT keys, tenants, users, roles and role assignment.
 
 Run with ``uv run python -m contextgate.cli <command>``. These commands exist because
-no user-management endpoints are available yet.
+no management endpoints are available yet.
 """
 
 import argparse
@@ -11,13 +11,19 @@ from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session
 
 from contextgate.auth.passwords import hash_password
+from contextgate.auth.scopes import Scope, parse_scopes
 from contextgate.core.config import get_settings
-from contextgate.db.models import Tenant, User
+from contextgate.db.models import Role, RoleScope, Tenant, User, UserRole
 from contextgate.db.session import get_session_factory
 
 MIN_PASSWORD_LENGTH = 12
+
+
+def _find_tenant(session: Session, slug: str) -> Tenant | None:
+    return session.scalars(select(Tenant).where(Tenant.slug == slug)).one_or_none()
 
 
 def generate_keys(force: bool) -> int:
@@ -64,7 +70,7 @@ def create_user(tenant_slug: str, email: str, full_name: str, password: str) -> 
         print(f"Password must be at least {MIN_PASSWORD_LENGTH} characters.")
         return 1
     with get_session_factory()() as session:
-        tenant = session.scalars(select(Tenant).where(Tenant.slug == tenant_slug)).one_or_none()
+        tenant = _find_tenant(session, tenant_slug)
         if tenant is None:
             print(f"Tenant '{tenant_slug}' does not exist.")
             return 1
@@ -86,6 +92,66 @@ def create_user(tenant_slug: str, email: str, full_name: str, password: str) -> 
     return 0
 
 
+def create_role(tenant_slug: str, name: str, scopes_raw: str, description: str | None) -> int:
+    try:
+        scopes = parse_scopes(scopes_raw)
+    except ValueError as exc:
+        print(exc)
+        return 1
+    with get_session_factory()() as session:
+        tenant = _find_tenant(session, tenant_slug)
+        if tenant is None:
+            print(f"Tenant '{tenant_slug}' does not exist.")
+            return 1
+        role = Role(tenant_id=tenant.id, name=name, description=description)
+        try:
+            session.add(role)
+            session.flush()
+            session.add_all(
+                RoleScope(role_id=role.id, tenant_id=tenant.id, scope=scope.value)
+                for scope in scopes
+            )
+            session.commit()
+        except IntegrityError as exc:
+            session.rollback()
+            print(f"Could not create role: {exc.orig}")
+            return 1
+    print(f"Created role '{name}' in '{tenant_slug}' with {len(scopes)} scopes.")
+    return 0
+
+
+def assign_role(tenant_slug: str, email: str, role_name: str) -> int:
+    with get_session_factory()() as session:
+        tenant = _find_tenant(session, tenant_slug)
+        if tenant is None:
+            print(f"Tenant '{tenant_slug}' does not exist.")
+            return 1
+        user = session.scalars(
+            select(User).where(User.tenant_id == tenant.id, User.email == email.strip().lower())
+        ).one_or_none()
+        role = session.scalars(
+            select(Role).where(Role.tenant_id == tenant.id, Role.name == role_name)
+        ).one_or_none()
+        if user is None or role is None:
+            print("User or role not found in that tenant.")
+            return 1
+        session.add(UserRole(user_id=user.id, role_id=role.id, tenant_id=tenant.id))
+        try:
+            session.commit()
+        except IntegrityError as exc:
+            session.rollback()
+            print(f"Could not assign role: {exc.orig}")
+            return 1
+    print(f"Assigned role '{role_name}' to '{email.strip().lower()}' in '{tenant_slug}'.")
+    return 0
+
+
+def list_scopes() -> int:
+    for scope in Scope:
+        print(scope.value)
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="contextgate.cli")
     commands = parser.add_subparsers(dest="command", required=True)
@@ -103,12 +169,31 @@ def main(argv: list[str] | None = None) -> int:
     user.add_argument("--full-name", required=True)
     user.add_argument("--password", required=True, help="Development use only.")
 
+    role = commands.add_parser("create-role", help="Create a role with scopes in a tenant.")
+    role.add_argument("--tenant-slug", required=True)
+    role.add_argument("--name", required=True)
+    role.add_argument("--scopes", required=True, help="Comma-separated, e.g. documents:read,search:query")
+    role.add_argument("--description")
+
+    assign = commands.add_parser("assign-role", help="Give a user a role.")
+    assign.add_argument("--tenant-slug", required=True)
+    assign.add_argument("--email", required=True)
+    assign.add_argument("--role", required=True)
+
+    commands.add_parser("list-scopes", help="Print every valid scope.")
+
     args = parser.parse_args(argv)
     if args.command == "generate-keys":
         return generate_keys(args.force)
     if args.command == "create-tenant":
         return create_tenant(args.name, args.slug)
-    return create_user(args.tenant_slug, args.email, args.full_name, args.password)
+    if args.command == "create-user":
+        return create_user(args.tenant_slug, args.email, args.full_name, args.password)
+    if args.command == "create-role":
+        return create_role(args.tenant_slug, args.name, args.scopes, args.description)
+    if args.command == "assign-role":
+        return assign_role(args.tenant_slug, args.email, args.role)
+    return list_scopes()
 
 
 if __name__ == "__main__":

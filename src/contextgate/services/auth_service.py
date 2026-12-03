@@ -1,4 +1,4 @@
-"""Authentication use cases: login, token refresh, logout and access-token checks."""
+"""Authentication use cases: login, token refresh and logout."""
 
 import hashlib
 import logging
@@ -15,8 +15,7 @@ from contextgate.auth.passwords import (
     needs_rehash,
     verify_password,
 )
-from contextgate.auth.principal import Principal
-from contextgate.auth.tokens import create_access_token, decode_access_token
+from contextgate.auth.tokens import create_access_token
 from contextgate.core.config import get_settings
 from contextgate.core.errors import AuthenticationError
 from contextgate.db.models import User
@@ -124,12 +123,3 @@ def logout(session: Session, *, refresh_token: str) -> None:
         session.commit()
 
 
-def authenticate_access_token(session: Session, access_token: str) -> Principal:
-    """Verify an access token and confirm the user is still active."""
-    claims = decode_access_token(access_token)
-    user = identity.get_active_user(
-        session, user_id=claims.user_id, tenant_id=claims.tenant_id
-    )
-    if user is None:
-        raise AuthenticationError("Invalid or expired token.")
-    return Principal(user_id=user.id, tenant_id=user.tenant_id, email=user.email)
