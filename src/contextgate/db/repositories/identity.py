@@ -2,23 +2,29 @@
 
 import uuid
 
-from sqlalchemy import select
+from sqlalchemy import select, text
 from sqlalchemy.orm import Session
 
 from contextgate.db.models import Tenant, User
 
 
-def get_login_user(session: Session, *, tenant_slug: str, email: str) -> User | None:
-    """Find an active user in an active tenant by tenant slug and email."""
-    statement = (
-        select(User)
-        .join(Tenant, Tenant.id == User.tenant_id)
-        .where(
-            Tenant.slug == tenant_slug,
-            User.email == email,
-            User.is_active.is_(True),
-            Tenant.is_active.is_(True),
-        )
+def resolve_active_tenant_id(session: Session, slug: str) -> uuid.UUID | None:
+    """Look up an active tenant id by slug through a narrow SECURITY DEFINER function.
+
+    This is the only query that runs before a tenant context exists. Everything else
+    is filtered by Row-Level Security.
+    """
+    return session.execute(
+        text("SELECT resolve_active_tenant_id(:slug)"), {"slug": slug}
+    ).scalar()
+
+
+def get_login_user(session: Session, *, tenant_id: uuid.UUID, email: str) -> User | None:
+    """Find an active user by email inside one tenant."""
+    statement = select(User).where(
+        User.tenant_id == tenant_id,
+        User.email == email,
+        User.is_active.is_(True),
     )
     return session.scalars(statement).one_or_none()
 

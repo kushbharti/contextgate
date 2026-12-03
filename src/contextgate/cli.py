@@ -17,7 +17,7 @@ from contextgate.auth.passwords import hash_password
 from contextgate.auth.scopes import Scope, parse_scopes
 from contextgate.core.config import get_settings
 from contextgate.db.models import Role, RoleScope, Tenant, User, UserRole
-from contextgate.db.session import get_session_factory
+from contextgate.db.session import get_admin_session_factory
 
 MIN_PASSWORD_LENGTH = 12
 
@@ -53,7 +53,7 @@ def generate_keys(force: bool) -> int:
 
 
 def create_tenant(name: str, slug: str) -> int:
-    with get_session_factory()() as session:
+    with get_admin_session_factory()() as session:
         session.add(Tenant(name=name, slug=slug))
         try:
             session.commit()
@@ -69,7 +69,7 @@ def create_user(tenant_slug: str, email: str, full_name: str, password: str) -> 
     if len(password) < MIN_PASSWORD_LENGTH:
         print(f"Password must be at least {MIN_PASSWORD_LENGTH} characters.")
         return 1
-    with get_session_factory()() as session:
+    with get_admin_session_factory()() as session:
         tenant = _find_tenant(session, tenant_slug)
         if tenant is None:
             print(f"Tenant '{tenant_slug}' does not exist.")
@@ -98,7 +98,7 @@ def create_role(tenant_slug: str, name: str, scopes_raw: str, description: str |
     except ValueError as exc:
         print(exc)
         return 1
-    with get_session_factory()() as session:
+    with get_admin_session_factory()() as session:
         tenant = _find_tenant(session, tenant_slug)
         if tenant is None:
             print(f"Tenant '{tenant_slug}' does not exist.")
@@ -121,7 +121,7 @@ def create_role(tenant_slug: str, name: str, scopes_raw: str, description: str |
 
 
 def assign_role(tenant_slug: str, email: str, role_name: str) -> int:
-    with get_session_factory()() as session:
+    with get_admin_session_factory()() as session:
         tenant = _find_tenant(session, tenant_slug)
         if tenant is None:
             print(f"Tenant '{tenant_slug}' does not exist.")

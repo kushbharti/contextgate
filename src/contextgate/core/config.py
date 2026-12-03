@@ -28,11 +28,16 @@ class Settings(BaseSettings):
     environment: Literal["development", "testing", "production"] = "development"
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"] = "INFO"
 
+    # Admin connection (table owner): migrations and the developer CLI only.
     postgres_host: str = Field(default="127.0.0.1", validation_alias="POSTGRES_HOST")
     postgres_port: int = Field(default=5433, validation_alias="POSTGRES_PORT")
     postgres_user: str = Field(validation_alias="POSTGRES_USER")
     postgres_password: SecretStr = Field(validation_alias="POSTGRES_PASSWORD")
     postgres_db: str = Field(validation_alias="POSTGRES_DB")
+
+    # Restricted runtime role: the application connects as this role, so RLS applies.
+    app_db_user: str = Field(default="contextgate_app", validation_alias="APP_DB_USER")
+    app_db_password: SecretStr = Field(validation_alias="APP_DB_PASSWORD")
 
     db_pool_size: int = Field(default=5, ge=1)
     db_max_overflow: int = Field(default=10, ge=0)
@@ -46,11 +51,23 @@ class Settings(BaseSettings):
 
     @property
     def database_url(self) -> URL:
-        """SQLAlchemy URL for the PostgreSQL database (psycopg 3 driver)."""
+        """Admin URL (table owner, bypasses RLS). Used by Alembic and the CLI."""
         return URL.create(
             drivername="postgresql+psycopg",
             username=self.postgres_user,
             password=self.postgres_password.get_secret_value(),
+            host=self.postgres_host,
+            port=self.postgres_port,
+            database=self.postgres_db,
+        )
+
+    @property
+    def app_database_url(self) -> URL:
+        """Runtime URL for the restricted role. Row-Level Security applies to it."""
+        return URL.create(
+            drivername="postgresql+psycopg",
+            username=self.app_db_user,
+            password=self.app_db_password.get_secret_value(),
             host=self.postgres_host,
             port=self.postgres_port,
             database=self.postgres_db,

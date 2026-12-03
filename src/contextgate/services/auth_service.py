@@ -20,6 +20,7 @@ from contextgate.core.config import get_settings
 from contextgate.core.errors import AuthenticationError
 from contextgate.db.models import User
 from contextgate.db.repositories import identity, refresh_tokens
+from contextgate.db.tenant_context import set_tenant_context
 
 logger = logging.getLogger(__name__)
 
@@ -42,10 +43,29 @@ def _hash_refresh_token(token: str) -> str:
     return hashlib.sha256(token.encode("utf-8")).hexdigest()
 
 
+def _new_refresh_token_value(tenant_id: uuid.UUID) -> str:
+    """Refresh tokens look like '<tenant_id>.<secret>'.
+
+    The prefix only tells the server which tenant context to open before the lookup.
+    It grants nothing: the row is found by the hash of the whole token, under RLS.
+    """
+    return f"{tenant_id}.{secrets.token_urlsafe(48)}"
+
+
+def _tenant_id_from_refresh_token(token: str) -> uuid.UUID:
+    prefix, separator, secret = token.partition(".")
+    if not separator or not secret:
+        raise AuthenticationError(_INVALID_REFRESH_TOKEN)
+    try:
+        return uuid.UUID(prefix)
+    except ValueError as exc:
+        raise AuthenticationError(_INVALID_REFRESH_TOKEN) from exc
+
+
 def _issue_tokens(session: Session, user: User, family_id: uuid.UUID, now: datetime) -> TokenPair:
     """Create an access token and a new refresh token in the given family."""
     settings = get_settings()
-    refresh_value = secrets.token_urlsafe(48)
+    refresh_value = _new_refresh_token_value(user.tenant_id)
     refresh_tokens.add(
         session,
         tenant_id=user.tenant_id,
@@ -60,7 +80,11 @@ def _issue_tokens(session: Session, user: User, family_id: uuid.UUID, now: datet
 
 def login(session: Session, *, tenant_slug: str, email: str, password: str) -> TokenPair:
     """Verify credentials and start a new refresh-token family."""
-    user = identity.get_login_user(session, tenant_slug=tenant_slug, email=email)
+    user: User | None = None
+    tenant_id = identity.resolve_active_tenant_id(session, tenant_slug)
+    if tenant_id is not None:
+        set_tenant_context(session, tenant_id)
+        user = identity.get_login_user(session, tenant_id=tenant_id, email=email)
 
     # Always run one Argon2 verification so unknown users take as long as known ones.
     stored_hash = user.password_hash if user is not None else DUMMY_PASSWORD_HASH
@@ -85,6 +109,8 @@ def login(session: Session, *, tenant_slug: str, email: str, password: str) -> T
 def refresh(session: Session, *, refresh_token: str) -> TokenPair:
     """Exchange a valid refresh token for a new pair. The old token becomes unusable."""
     now = _utc_now()
+    tenant_id = _tenant_id_from_refresh_token(refresh_token)
+    set_tenant_context(session, tenant_id)
     stored = refresh_tokens.get_by_hash_for_update(session, _hash_refresh_token(refresh_token))
 
     if stored is None or stored.revoked_at is not None:
@@ -117,9 +143,12 @@ def refresh(session: Session, *, refresh_token: str) -> TokenPair:
 
 def logout(session: Session, *, refresh_token: str) -> None:
     """Revoke the login that issued this refresh token. Unknown tokens are ignored."""
+    try:
+        tenant_id = _tenant_id_from_refresh_token(refresh_token)
+    except AuthenticationError:
+        return
+    set_tenant_context(session, tenant_id)
     stored = refresh_tokens.get_by_hash_for_update(session, _hash_refresh_token(refresh_token))
     if stored is not None:
         refresh_tokens.revoke_family(session, stored.family_id, _utc_now())
         session.commit()
-
-
