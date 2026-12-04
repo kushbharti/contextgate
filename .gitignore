@@ -226,3 +226,6 @@ __marimo__/
 
 # JWT signing keys (never commit)
 keys/
+
+# Local documentation, not published
+docs/
