@@ -121,8 +121,6 @@ uv run python -m contextgate.cli assign-role --tenant-slug beta-clinic --email a
   a transaction-local tenant setting. Without it, queries return no rows.
 - Secrets (`.env`, `keys/`) are never committed.
 
-See `docs/architecture.md` and the decision records in `docs/adr/`.
-
 ## Project layout
 
 ```
@@ -133,7 +131,6 @@ src/contextgate/
   services/    business logic shared by REST and, later, MCP
   api/         FastAPI app, dependencies, routes
   cli.py       developer commands (keys, tenants, users, roles)
-docs/          architecture overview and ADRs
 ```
 
 ## Developer commands
