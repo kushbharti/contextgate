@@ -69,3 +69,10 @@ class DuplicateFileError(AppError):
     status_code = 409
     code = "duplicate_file"
     default_message = "You already uploaded this file."
+    
+class ConflictError(AppError):
+    """The request conflicts with the current state, for example a share that already exists."""
+
+    status_code = 409
+    code = "conflict"
+    default_message = "The request conflicts with the current state."

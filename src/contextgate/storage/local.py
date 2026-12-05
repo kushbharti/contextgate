@@ -5,6 +5,7 @@ outside the storage folder. A cloud storage class can replace this one later.
 """
 
 import os
+import shutil
 from functools import lru_cache
 from pathlib import Path
 
@@ -34,6 +35,14 @@ class LocalFileStorage:
 
     def delete(self, key: str) -> None:
         self._resolve(key).unlink(missing_ok=True)
+    
+    def delete_tree(self, prefix: str) -> None:
+        """Remove a folder and everything inside it. Used when a document is deleted."""
+        path = self._resolve(prefix)
+        if path == self._root:
+            raise ValueError("Refusing to delete the storage root.")
+        if path.exists():
+            shutil.rmtree(path)
 
 
 @lru_cache
