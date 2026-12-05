@@ -49,6 +49,16 @@ class Settings(BaseSettings):
     access_token_ttl_minutes: int = Field(default=15, ge=1)
     refresh_token_ttl_days: int = Field(default=7, ge=1)
 
+    # Document upload
+    max_upload_mb: int = Field(default=20, ge=1, le=100)
+    storage_dir: Path = Path("data/uploads")
+
+    @property
+    def max_upload_bytes(self) -> int:
+        """The upload size limit in bytes."""
+        return self.max_upload_mb * 1024 * 1024
+
+
     @property
     def database_url(self) -> URL:
         """Admin URL (table owner, bypasses RLS). Used by Alembic and the CLI."""

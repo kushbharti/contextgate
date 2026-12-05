@@ -39,3 +39,26 @@ class NotFoundError(AppError):
     status_code = 404
     code = "not_found"
     default_message = "Resource not found."
+
+class InvalidFileError(AppError):
+    """The uploaded file is empty or its name is not usable."""
+
+    status_code = 422
+    code = "invalid_file"
+    default_message = "The uploaded file is not valid."
+
+
+class FileTooLargeError(AppError):
+    """The uploaded file is bigger than the allowed size."""
+
+    status_code = 413
+    code = "file_too_large"
+    default_message = "The uploaded file is too large."
+
+
+class UnsupportedFileTypeError(AppError):
+    """The file type is not allowed, or the content does not match its extension."""
+
+    status_code = 415
+    code = "unsupported_file_type"
+    default_message = "This file type is not supported."
