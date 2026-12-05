@@ -6,6 +6,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, File, Form, UploadFile, status
 from pydantic import BaseModel, ConfigDict
 
+from contextgate.worker.tasks import enqueue_processing
 from contextgate.api.dependencies import SessionDep, require_scope
 from contextgate.auth.principal import Principal
 from contextgate.auth.scopes import Scope
@@ -68,6 +69,7 @@ def upload_document(
         visibility=visibility.value,
         max_bytes=settings.max_upload_bytes,
     )
+    enqueue_processing(principal.tenant_id, result.version.id)
     return DocumentUploadResponse(
         id=result.document.id,
         title=result.document.title,
@@ -100,6 +102,7 @@ def upload_version(
         filename=file.filename,
         max_bytes=settings.max_upload_bytes,
     )
+    enqueue_processing(principal.tenant_id, result.version.id)
     return VersionUploadResponse(
         document_id=result.document.id,
         version=VersionResponse.model_validate(result.version),

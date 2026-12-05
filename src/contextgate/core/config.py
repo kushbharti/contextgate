@@ -1,5 +1,6 @@
 """Application settings loaded from environment variables and an optional .env file."""
 
+from urllib.parse import quote
 from functools import lru_cache
 from pathlib import Path
 from typing import Literal
@@ -52,13 +53,23 @@ class Settings(BaseSettings):
     # Document upload
     max_upload_mb: int = Field(default=20, ge=1, le=100)
     storage_dir: Path = Path("data/uploads")
+    
+    # Redis (message broker for background jobs). Same variables Docker Compose uses.
+    redis_host: str = Field(default="127.0.0.1", validation_alias="REDIS_HOST")
+    redis_port: int = Field(default=6379, validation_alias="REDIS_PORT")
+    redis_password: SecretStr = Field(validation_alias="REDIS_PASSWORD")
 
     @property
     def max_upload_bytes(self) -> int:
         """The upload size limit in bytes."""
         return self.max_upload_mb * 1024 * 1024
 
-
+    @property
+    def redis_url(self) -> str:
+        """Redis URL for the Celery broker (database 0). The password is URL-encoded."""
+        password = quote(self.redis_password.get_secret_value(), safe="")
+        return f"redis://:{password}@{self.redis_host}:{self.redis_port}/0"
+    
     @property
     def database_url(self) -> URL:
         """Admin URL (table owner, bypasses RLS). Used by Alembic and the CLI."""

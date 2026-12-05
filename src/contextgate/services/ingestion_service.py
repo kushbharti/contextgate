@@ -43,7 +43,11 @@ def _mark_failed(session: Session, version_id: uuid.UUID, message: str) -> Docum
 
 
 def process_version(
-    session: Session, storage: LocalFileStorage, *, version_id: uuid.UUID
+    session: Session,
+    storage: LocalFileStorage,
+    *,
+    version_id: uuid.UUID,
+    include_processing: bool = False,
 ) -> DocumentVersion:
     """Parse one version. Safe to call again: finished or running versions are left alone.
 
@@ -52,7 +56,12 @@ def process_version(
     version = documents.get_version(session, version_id)
     if version is None:
         raise NotFoundError("Version not found.")
-    if version.status not in (VersionStatus.UPLOADED.value, VersionStatus.FAILED.value):
+    
+    runnable = {VersionStatus.UPLOADED.value, VersionStatus.FAILED.value}
+    if include_processing:
+        # The worker may be re-running a job whose earlier worker crashed mid-way.
+        runnable.add(VersionStatus.PROCESSING.value)
+    if version.status not in runnable:
         return version
 
     version.status = VersionStatus.PROCESSING.value
