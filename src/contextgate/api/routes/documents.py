@@ -16,6 +16,11 @@ from contextgate.storage.local import LocalFileStorage, get_storage
 
 router = APIRouter(prefix="/documents", tags=["documents"])
 
+WriterDep = Annotated[Principal, Depends(require_scope(Scope.DOCUMENTS_WRITE))]
+SettingsDep = Annotated[Settings, Depends(get_settings)]
+StorageDep = Annotated[LocalFileStorage, Depends(get_storage)]
+FileDep = Annotated[UploadFile, File(description="PDF, DOCX, TXT or MD file")]
+
 
 class VersionResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
@@ -37,13 +42,18 @@ class DocumentUploadResponse(BaseModel):
     version: VersionResponse
 
 
+class VersionUploadResponse(BaseModel):
+    document_id: uuid.UUID
+    version: VersionResponse
+
+
 @router.post("", response_model=DocumentUploadResponse, status_code=status.HTTP_201_CREATED)
 def upload_document(
-    principal: Annotated[Principal, Depends(require_scope(Scope.DOCUMENTS_WRITE))],
+    principal: WriterDep,
     session: SessionDep,
-    settings: Annotated[Settings, Depends(get_settings)],
-    storage: Annotated[LocalFileStorage, Depends(get_storage)],
-    file: Annotated[UploadFile, File(description="PDF, DOCX, TXT or MD file")],
+    settings: SettingsDep,
+    storage: StorageDep,
+    file: FileDep,
     title: Annotated[str | None, Form(max_length=300)] = None,
     visibility: Annotated[DocumentVisibility, Form()] = DocumentVisibility.RESTRICTED,
 ) -> DocumentUploadResponse:
@@ -63,5 +73,34 @@ def upload_document(
         title=result.document.title,
         visibility=result.document.visibility,
         created_by=result.document.created_by,
+        version=VersionResponse.model_validate(result.version),
+    )
+
+
+@router.post(
+    "/{document_id}/versions",
+    response_model=VersionUploadResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+def upload_version(
+    document_id: uuid.UUID,
+    principal: WriterDep,
+    session: SessionDep,
+    settings: SettingsDep,
+    storage: StorageDep,
+    file: FileDep,
+) -> VersionUploadResponse:
+    """Add a new version to a document you own. Requires the documents:write scope."""
+    result = document_service.add_version(
+        session,
+        principal,
+        storage,
+        document_id=document_id,
+        stream=file.file,
+        filename=file.filename,
+        max_bytes=settings.max_upload_bytes,
+    )
+    return VersionUploadResponse(
+        document_id=result.document.id,
         version=VersionResponse.model_validate(result.version),
     )

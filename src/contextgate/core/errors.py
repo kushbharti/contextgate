@@ -62,3 +62,10 @@ class UnsupportedFileTypeError(AppError):
     status_code = 415
     code = "unsupported_file_type"
     default_message = "This file type is not supported."
+
+class DuplicateFileError(AppError):
+    """The same file content was already uploaded by this user."""
+
+    status_code = 409
+    code = "duplicate_file"
+    default_message = "You already uploaded this file."

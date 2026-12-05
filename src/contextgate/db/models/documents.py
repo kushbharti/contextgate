@@ -84,6 +84,12 @@ class DocumentVersion(UUIDPrimaryKeyMixin, Base):
             "document_id", "version_number", name="uq_document_versions_document_id_version_number"
         ),
         UniqueConstraint("tenant_id", "id", name="uq_document_versions_tenant_id_id"),
+        UniqueConstraint(
+            "tenant_id",
+            "created_by",
+            "content_hash",
+            name="uq_document_versions_tenant_id_created_by_content_hash",
+        ),
         CheckConstraint("version_number >= 1", name="version_number_positive"),
         CheckConstraint("size_bytes >= 0", name="size_bytes_nonnegative"),
         CheckConstraint(
