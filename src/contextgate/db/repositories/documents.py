@@ -2,6 +2,7 @@
 
 import uuid
 
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from contextgate.db.models import Document, DocumentVersion, VersionStatus
@@ -58,3 +59,38 @@ def create_version(
     session.add(version)
     session.flush()
     return version
+
+
+def get_version(session: Session, version_id: uuid.UUID) -> DocumentVersion | None:
+    return session.get(DocumentVersion, version_id)
+
+
+def get_document_for_update(
+    session: Session, *, tenant_id: uuid.UUID, document_id: uuid.UUID
+) -> Document | None:
+    """Load a document and lock its row, so two uploads cannot take the same version number."""
+    statement = (
+        select(Document)
+        .where(Document.id == document_id, Document.tenant_id == tenant_id)
+        .with_for_update()
+    )
+    return session.execute(statement).scalar_one_or_none()
+
+
+def get_latest_version_number(session: Session, *, document_id: uuid.UUID) -> int:
+    statement = select(func.max(DocumentVersion.version_number)).where(
+        DocumentVersion.document_id == document_id
+    )
+    return session.execute(statement).scalar_one() or 0
+
+
+def find_owned_version_by_hash(
+    session: Session, *, tenant_id: uuid.UUID, user_id: uuid.UUID, content_hash: str
+) -> DocumentVersion | None:
+    """Find a version with the same content that this user uploaded before."""
+    statement = select(DocumentVersion).where(
+        DocumentVersion.tenant_id == tenant_id,
+        DocumentVersion.created_by == user_id,
+        DocumentVersion.content_hash == content_hash,
+    )
+    return session.execute(statement).scalars().first()
