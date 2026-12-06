@@ -150,3 +150,4 @@ src/contextgate/
   `POSTGRES_PASSWORD` later, run `docker compose down -v` and start again.
 - The container publishes PostgreSQL on host port 5433, so a PostgreSQL already
   running on 5432 does not conflict.
+   
