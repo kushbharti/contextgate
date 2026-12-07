@@ -18,7 +18,8 @@ if total == 0:
 without = admin.execute(text(
     "SELECT count(*) FROM document_versions v WHERE NOT EXISTS "
     "(SELECT 1 FROM document_chunks c WHERE c.version_id = v.id)")).scalar()
-print("versions without chunks:", without)
+if without > 0:
+    problems.append(str(without) + " version(s) have no chunks")
 
 question = vector_to_text(embed_query("How many days of annual leave do I get?"))
 tenants = [row[0] for row in admin.execute(text("SELECT DISTINCT tenant_id FROM document_chunks"))]

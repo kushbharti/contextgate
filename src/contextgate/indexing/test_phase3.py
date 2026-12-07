@@ -42,6 +42,16 @@ def test_empty_page():
     assert chunk_pages([{"number": 1, "text": "   \n  "}]) == []
 
 
+def test_overlap_between_parts():
+    text = " ".join("Sentence number " + str(i) + " is here." for i in range(80))
+    chunks = chunk_pages([{"number": 1, "text": text}])
+    assert len(chunks) >= 2
+    assert all(len(c.text) <= MAX_CHARS for c in chunks)
+    # the last sentence of chunk 0 must also appear at the start of chunk 1
+    last_sentence = chunks[0].text.split(". ")[-1][:20]
+    assert last_sentence in chunks[1].text[:150], "no overlap found"
+
+
 def test_page_numbers_and_indexes():
     pages = [{"number": 1, "text": "First page."}, {"number": 2, "text": "Second page."}]
     chunks = chunk_pages(pages)
@@ -133,6 +143,7 @@ def test_unknown_tenant_sees_nothing():
 run_test("chunker: heading path in chunk", test_heading_path)
 run_test("chunker: long text is cut", test_long_text_is_cut)
 run_test("chunker: empty page gives no chunks", test_empty_page)
+run_test("chunker: overlap between parts", test_overlap_between_parts)
 run_test("chunker: page numbers and indexes", test_page_numbers_and_indexes)
 run_test("embeddings: vector size is right", test_embedding_size)
 run_test("embeddings: similar text is closer", test_similar_text_is_closer)
