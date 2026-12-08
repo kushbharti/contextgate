@@ -3,7 +3,7 @@
 from dataclasses import dataclass
 
 from contextgate.db.repositories.document_access import list_readable_documents
-from contextgate.embeddings.jina import embed_query
+from contextgate.cache.embedding_cache import embed_query_cached as embed_query
 from contextgate.indexing.store import vector_to_text
 from contextgate.retrieval.fusion import reciprocal_rank_fusion
 from contextgate.retrieval.search_queries import (
