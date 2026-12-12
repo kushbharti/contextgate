@@ -2,6 +2,9 @@
 
 import logging
 
+from pathlib import Path
+from fastapi.staticfiles import StaticFiles
+
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
@@ -12,7 +15,7 @@ from contextgate.api.routes import auth, health, users
 from contextgate.core.config import get_settings
 from contextgate.core.errors import AppError
 from contextgate.core.logging import configure_logging
-from contextgate.api.routes import auth, documents, health, invitations, users
+from contextgate.api.routes import auth, documents, health, invitations, users, query
 logger = logging.getLogger(__name__)
 
 
@@ -67,11 +70,15 @@ def create_app() -> FastAPI:
     app.include_router(users.router)
     app.include_router(documents.router)
     app.include_router(invitations.router)
-
+    app.include_router(query.router)
+    
     logger.info(
         "application_created",
         extra={"environment": settings.environment, "version": __version__},
     )
+    
+    web_folder = Path(__file__).resolve().parent.parent / "web"
+    app.mount("/app", StaticFiles(directory=web_folder, html=True), name="web")
     return app
 
 

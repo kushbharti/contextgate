@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ContextGate</title>
+  <style>
+    body { font-family: Arial, sans-serif; background: #f4f5f7; margin: 0; color: #222; }
+    header { background: #1f3a5f; color: white; padding: 14px 24px; display: flex; justify-content: space-between; align-items: center; }
+    main { max-width: 760px; margin: 24px auto; padding: 0 16px; }
+    .card { background: white; border-radius: 8px; padding: 20px; margin-bottom: 20px; box-shadow: 0 1px 3px rgba(0,0,0,0.12); }
+    label { display: block; margin-top: 12px; font-size: 14px; }
+    input, textarea { width: 100%; padding: 8px; margin-top: 4px; box-sizing: border-box; font-size: 15px; }
+    button { margin-top: 14px; padding: 9px 18px; background: #1f3a5f; color: white; border: none; border-radius: 4px; cursor: pointer; font-size: 15px; }
+    button:disabled { background: #888; }
+    .error { color: #b00020; margin-top: 10px; }
+    .hidden { display: none; }
+    .source { border-left: 3px solid #1f3a5f; padding: 6px 12px; margin-top: 10px; background: #f8f9fb; }
+    .source small { color: #555; }
+    #answer { white-space: pre-wrap; line-height: 1.5; }
+  </style>
+</head>
+<body>
+  <header>
+    <strong>ContextGate</strong>
+    <span id="who"></span>
+  </header>
+
+  <main>
+    <!-- login -->
+    <div id="login-box" class="card">
+      <h2>Log in</h2>
+      <label>Organization <input id="tenant" value="acme-hospital"></label>
+      <label>Email <input id="email" type="email"></label>
+      <label>Password <input id="password" type="password"></label>
+      <button id="login-button">Log in</button>
+      <div id="login-error" class="error"></div>
+    </div>
+
+    <!-- ask -->
+    <div id="ask-box" class="card hidden">
+      <h2>Ask a question</h2>
+      <textarea id="question" rows="3" placeholder="For example: How many days of annual leave do I get?"></textarea>
+      <button id="ask-button">Ask</button>
+      <button id="logout-button" style="background:#777">Log out</button>
+      <div id="ask-error" class="error"></div>
+    </div>
+
+    <div id="answer-box" class="card hidden">
+      <h3>Answer</h3>
+      <div id="answer"></div>
+      <h4>Sources</h4>
+      <div id="sources"></div>
+    </div>
+  </main>
+
+  <script>
+    // the access token only lives in this variable, so a page reload logs you out
+    var accessToken = "";
+
+    function show(id) { document.getElementById(id).classList.remove("hidden"); }
+    function hide(id) { document.getElementById(id).classList.add("hidden"); }
+    function setText(id, text) { document.getElementById(id).textContent = text; }
+
+    function errorMessage(data) {
+      // the API sends errors in different shapes, so try the common ones
+      if (data && data.message) return data.message;
+      if (data && typeof data.detail === "string") return data.detail;
+      if (data && data.error && data.error.message) return data.error.message;
+      return "Something went wrong.";
+    }
+
+    async function login() {
+      setText("login-error", "");
+      var response = await fetch("/auth/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          tenant_slug: document.getElementById("tenant").value.trim(),
+          email: document.getElementById("email").value.trim(),
+          password: document.getElementById("password").value,
+        }),
+      });
+      var data = await response.json().catch(function () { return {}; });
+      if (!response.ok) {
+        setText("login-error", errorMessage(data));
+        return;
+      }
+      accessToken = data.access_token;
+      document.getElementById("password").value = "";
+      setText("who", document.getElementById("email").value.trim());
+      hide("login-box");
+      show("ask-box");
+    }
+
+    function logout() {
+      accessToken = "";
+      setText("who", "");
+      hide("ask-box");
+      hide("answer-box");
+      show("login-box");
+    }
+
+    async function ask() {
+      setText("ask-error", "");
+      var question = document.getElementById("question").value.trim();
+      if (question === "") {
+        setText("ask-error", "Please type a question.");
+        return;
+      }
+      var button = document.getElementById("ask-button");
+      button.disabled = true;
+      button.textContent = "Thinking...";
+
+      var response = await fetch("/ask", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "Authorization": "Bearer " + accessToken },
+        body: JSON.stringify({ question: question }),
+      });
+      var data = await response.json().catch(function () { return {}; });
+
+      button.disabled = false;
+      button.textContent = "Ask";
+
+      if (response.status === 401) {
+        logout();
+        setText("login-error", "Your session ended. Please log in again.");
+        return;
+      }
+      if (!response.ok) {
+        setText("ask-error", errorMessage(data));
+        return;
+      }
+      showAnswer(data);
+    }
+
+    function showAnswer(data) {
+      // textContent (not innerHTML) so text from documents can never run as code
+      setText("answer", data.answer);
+      var sourcesDiv = document.getElementById("sources");
+      sourcesDiv.textContent = "";
+
+      if (data.sources.length === 0) {
+        sourcesDiv.textContent = "No sources.";
+      }
+      data.sources.forEach(function (source) {
+        var box = document.createElement("div");
+        box.className = "source";
+        var title = document.createElement("strong");
+        title.textContent = source.document_title;
+        var info = document.createElement("small");
+        var parts = [];
+        if (source.heading) parts.push(source.heading);
+        if (source.page_number) parts.push("page " + source.page_number);
+        info.textContent = parts.length ? "  (" + parts.join(", ") + ")" : "";
+        var text = document.createElement("div");
+        text.textContent = source.content;
+        box.appendChild(title);
+        box.appendChild(info);
+        box.appendChild(text);
+        sourcesDiv.appendChild(box);
+      });
+      show("answer-box");
+    }
+
+    document.getElementById("login-button").addEventListener("click", login);
+    document.getElementById("logout-button").addEventListener("click", logout);
+    document.getElementById("ask-button").addEventListener("click", ask);
+  </script>
+</body>
+</html>
