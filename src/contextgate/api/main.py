@@ -12,8 +12,7 @@ from contextgate.api.routes import auth, health, users
 from contextgate.core.config import get_settings
 from contextgate.core.errors import AppError
 from contextgate.core.logging import configure_logging
-from contextgate.api.routes import auth, documents, health, users
-
+from contextgate.api.routes import auth, documents, health, invitations, users
 logger = logging.getLogger(__name__)
 
 
@@ -67,6 +66,7 @@ def create_app() -> FastAPI:
     app.include_router(auth.router)
     app.include_router(users.router)
     app.include_router(documents.router)
+    app.include_router(invitations.router)
 
     logger.info(
         "application_created",
