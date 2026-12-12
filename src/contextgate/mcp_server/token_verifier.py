@@ -6,7 +6,7 @@ from mcp.server.auth.provider import AccessToken, TokenVerifier
 
 from contextgate.core.errors import AppError
 from contextgate.db.session import get_session_factory
-from contextgate.services import auth_service
+from contextgate.services import principal_service
 
 MCP_URL = "http://127.0.0.1:8000/mcp"
 
@@ -14,7 +14,7 @@ MCP_URL = "http://127.0.0.1:8000/mcp"
 def load_principal_from_token(token):
     """Same check as the REST API: signature, expiry, tenant, roles and scopes."""
     with get_session_factory()() as session:
-        return auth_service.authenticate_access_token(session, token)
+        return principal_service.build_principal(session, token)
 
 
 class ContextGateTokenVerifier(TokenVerifier):
