@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="dark" />
+    <title>ContextGate - Join your organization</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500&family=Geist+Mono:wght@400;500&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <div class="login">
+      <div class="login-side">
+        <div class="wordmark">
+          <svg
+            width="20"
+            height="20"
+            viewBox="0 0 20 20"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.75"
+            stroke-linecap="round"
+          >
+            <path d="M3 18V8a7 7 0 0 1 14 0v10" />
+            <path d="M10 18v-7" />
+          </svg>
+          ContextGate
+        </div>
+
+        <div class="login-form">
+          <div id="form-box">
+            <h1>Create your account</h1>
+            <p class="lead">
+              Choose a password to join your organization. Nobody else can see
+              it, including your admin.
+            </p>
+            <label
+              >Password, at least 12 characters
+              <input
+                id="password"
+                type="password"
+                autocomplete="new-password"
+              />
+            </label>
+            <label
+              >Repeat the password
+              <input
+                id="password2"
+                type="password"
+                autocomplete="new-password"
+              />
+            </label>
+            <button id="accept-button" class="btn lg full">
+              Create account
+            </button>
+            <div id="message" class="error"></div>
+          </div>
+
+          <div id="done-box" class="hidden">
+            <h1>You are in</h1>
+            <p id="done-text" class="lead"></p>
+            <a class="btn lg full" style="text-decoration: none" href="/app/"
+              >Go to log in</a
+            >
+          </div>
+        </div>
+
+        <p class="hint">
+          Your invitation link works once and expires after 48 hours.
+        </p>
+      </div>
+
+      <div class="login-stage">
+        <div class="stage-caption">What you will be able to do</div>
+        <div class="window">
+          <div class="window-bar">
+            <span class="mono">Ask</span>
+            <span class="mono">your organization</span>
+          </div>
+          <div class="pv-question">
+            How many days of annual leave do employees get?
+          </div>
+          <div class="pv-grid">
+            <div class="pv-col">
+              <div class="pv-who">
+                <span>Answer</span><span class="mono">from your documents</span>
+              </div>
+              <p>
+                Full-time staff receive 21 days of paid annual leave per year.
+              </p>
+              <div class="pv-source">
+                Leave Policy
+                <span class="mono">Annual leave, page 1</span>
+              </div>
+            </div>
+            <div class="pv-col">
+              <div class="pv-who">
+                <span>Not allowed</span
+                ><span class="mono">outside your role</span>
+              </div>
+              <p class="muted">
+                I could not find this in the documents you have access to.
+              </p>
+              <div class="pv-source empty">
+                <span class="mono">No readable sources</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      // read the token from the link, then remove it from the address bar
+      var params = new URLSearchParams(window.location.search);
+      var token = params.get("token") || "";
+      window.history.replaceState({}, "", window.location.pathname);
+
+      function setText(id, text) {
+        document.getElementById(id).textContent = text;
+      }
+
+      if (token === "") {
+        setText(
+          "message",
+          "This link has no invitation. Ask your admin for a new one.",
+        );
+        document.getElementById("accept-button").disabled = true;
+      }
+
+      async function accept() {
+        setText("message", "");
+        var password = document.getElementById("password").value;
+        var password2 = document.getElementById("password2").value;
+
+        if (password.length < 12) {
+          setText("message", "The password must have at least 12 characters.");
+          return;
+        }
+        if (password !== password2) {
+          setText("message", "The two passwords are not the same.");
+          return;
+        }
+
+        var button = document.getElementById("accept-button");
+        button.disabled = true;
+        var response = await fetch("/auth/accept-invite", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ token: token, password: password }),
+        });
+        var data = await response.json().catch(function () {
+          return {};
+        });
+        button.disabled = false;
+
+        if (!response.ok) {
+          setText(
+            "message",
+            typeof data.message === "string"
+              ? data.message
+              : "Something went wrong. Please try again.",
+          );
+          return;
+        }
+
+        document.getElementById("form-box").classList.add("hidden");
+        document.getElementById("done-box").classList.remove("hidden");
+        var text = "Account created for " + data.email + ".";
+        if (data.tenant_slug) {
+          text += " Your organization name is " + data.tenant_slug + ".";
+        }
+        setText("done-text", text);
+      }
+
+      document
+        .getElementById("accept-button")
+        .addEventListener("click", accept);
+    </script>
+  </body>
+</html>
